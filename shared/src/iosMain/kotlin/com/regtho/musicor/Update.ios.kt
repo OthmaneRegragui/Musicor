@@ -39,9 +39,10 @@ actual suspend fun downloadToFile(
     url: String,
     fileName: String,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
-): String? {
+): UpdateDownloadResult {
     onProgress(0, null)
-    val data = httpData(url) ?: return null
+    val data = httpData(url)
+        ?: return UpdateDownloadResult.Failed("could not reach the download server")
     val size = data.length.toLong()
     onProgress(size, size)
     val dir = NSTemporaryDirectory() + "musicor-updates"
@@ -52,8 +53,18 @@ actual suspend fun downloadToFile(
         error = null,
     )
     val target = "$dir/$fileName"
-    return if (data.writeToFile(target, atomically = true)) target else null
+    return if (data.writeToFile(target, atomically = true)) {
+        UpdateDownloadResult.Ready(target)
+    } else {
+        UpdateDownloadResult.Failed("could not write the download to disk")
+    }
 }
+
+// iOS does not allow an app to replace itself; a downloaded build has to be
+// opened from the release page instead.
+actual fun installDownloadedUpdate(filePath: String): UpdateInstallResult = UpdateInstallResult.Failed
+
+actual fun openInstallPermissionSettings(): Boolean = false
 
 actual fun currentAppVersion(): String =
     (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String) ?: ""

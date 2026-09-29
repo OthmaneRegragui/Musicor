@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.TimeMark
@@ -87,6 +88,9 @@ fun App(
         // offers to download and open it. Silent when offline or up to date.
         var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
         var updateState by remember { mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle) }
+        // Set while the user is away in the system install-permission screen,
+        // so the update is picked back up on the way back.
+        var awaitingInstallPermission by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             updateInfo = runCatching { UpdateChecker().check(currentAppVersion()) }.getOrNull()
         }
@@ -182,6 +186,18 @@ fun App(
         }
 
         val info = updateInfo
+        // Hands the downloaded package to the installer, reporting back
+        // whether the installer is on screen, still blocked on a permission,
+        // or simply not available.
+        fun installUpdate(filePath: String) {
+            updateState = when (installDownloadedUpdate(filePath)) {
+                UpdateInstallResult.Launched -> UpdateDownloadState.Installing(filePath)
+                UpdateInstallResult.NeedsInstallPermission ->
+                    UpdateDownloadState.NeedsInstallPermission(filePath)
+                UpdateInstallResult.Failed ->
+                    UpdateDownloadState.Failed("the package installer could not be opened.")
+            }
+        }
         if (info != null) {
             UpdateDialog(
                 update = info,
@@ -194,19 +210,46 @@ fun App(
                     val asset = info.asset ?: return@UpdateDialog
                     scope.launch {
                         updateState = UpdateDownloadState.Downloading(0, asset.sizeBytes)
-                        val path = runCatching {
-                            downloadToFile(asset.url, asset.fileName) { downloaded, total ->
-                                updateState = UpdateDownloadState.Downloading(downloaded, total)
-                            }
-                        }.getOrNull()
-                        updateState = if (path != null) {
-                            UpdateDownloadState.Opening
-                        } else {
-                            UpdateDownloadState.Failed("could not download the update (network or storage).")
+                        // Download and install are separate steps, so a package
+                        // that is already on disk is never downloaded twice.
+                        when (val result = downloadToFile(asset.url, asset.fileName) { downloaded, total ->
+                            updateState = UpdateDownloadState.Downloading(downloaded, total)
+                        }) {
+                            is UpdateDownloadResult.Ready -> installUpdate(result.filePath)
+                            is UpdateDownloadResult.NeedsInstallPermission ->
+                                updateState = UpdateDownloadState.NeedsInstallPermission(result.filePath)
+                            is UpdateDownloadResult.Failed -> updateState = UpdateDownloadState.Failed(result.message)
                         }
                     }
                 },
+                onAllowInstall = {
+                    if (openInstallPermissionSettings()) {
+                        // Coming back from the system screen means the user has
+                        // decided; the resume effect below retries the install.
+                        awaitingInstallPermission = true
+                    } else {
+                        updateState = UpdateDownloadState.Failed(
+                            "this device would not open the install permission screen.",
+                        )
+                    }
+                },
+                onInstall = {
+                    // The installer can be dismissed or killed; the package is
+                    // still on disk, so offer to hand it over again.
+                    (updateState as? UpdateDownloadState.Installing)?.let { installUpdate(it.filePath) }
+                },
             )
+        }
+
+        // After the visit to the system "install unknown apps" screen, pick the
+        // update back up instead of leaving the user on a dead dialog.
+        LifecycleResumeEffect(Unit) {
+            if (awaitingInstallPermission) {
+                awaitingInstallPermission = false
+                val pending = updateState as? UpdateDownloadState.NeedsInstallPermission
+                if (pending != null) installUpdate(pending.filePath)
+            }
+            onPauseOrDispose { }
         }
     }
 }

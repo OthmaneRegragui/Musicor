@@ -35,7 +35,9 @@ compose.desktop {
                 }.toTypedArray(),
             )
             packageName = "com.regtho.musicor"
-            packageVersion = "1.0.1"
+            // Stamped from the release tag by the workflow; keep the default
+            // and currentAppVersion() in Update.jvm.kt in step with it.
+            packageVersion = (project.findProperty("appVersionName") as String?) ?: "1.0.2"
 
             // dbus-java references com.sun.security.auth.module.UnixSystem from
             // the jdk.security.auth module, which the default trimmed runtime

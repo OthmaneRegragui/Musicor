@@ -7,6 +7,23 @@
     <!-- Keeps the CPU awake while audio plays with the screen off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Required from Android 8.0 on for the in-app updater to hand a
+         downloaded APK to the package installer. Without it the installer
+         silently refuses the download, so no install screen ever appears. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Package visibility (Android 11+): lets the updater detect that a
+         package installer is available before offering to install. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MANAGE_UNKNOWN_APP_SOURCES" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"

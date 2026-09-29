@@ -19,7 +19,16 @@ import androidx.compose.ui.unit.dp
 sealed interface UpdateDownloadState {
     data object Idle : UpdateDownloadState
     data class Downloading(val downloadedBytes: Long, val totalBytes: Long?) : UpdateDownloadState
-    data object Opening : UpdateDownloadState
+
+    /** The package is downloaded and has been handed to the installer. */
+    data class Installing(val filePath: String) : UpdateDownloadState
+
+    /**
+     * The package is downloaded, but the platform still needs the user to
+     * allow this app to install packages before the installer will open.
+     */
+    data class NeedsInstallPermission(val filePath: String) : UpdateDownloadState
+
     data class Failed(val message: String) : UpdateDownloadState
 }
 
@@ -29,12 +38,21 @@ fun UpdateDialog(
     state: UpdateDownloadState,
     onDismiss: () -> Unit,
     onDownload: () -> Unit,
+    onAllowInstall: () -> Unit = {},
+    onInstall: () -> Unit = {},
 ) {
+    // A running download has nothing to cancel back to, so the dialog stays
+    // put; every other state keeps a way out.
     val busy = state is UpdateDownloadState.Downloading
+    val needsPermission = state is UpdateDownloadState.NeedsInstallPermission
+    val installing = state is UpdateDownloadState.Installing
 
     val body = when (state) {
-        is UpdateDownloadState.Failed -> "Download failed: ${state.message}"
-        is UpdateDownloadState.Opening -> "Downloaded. Opening it for you..."
+        is UpdateDownloadState.Failed -> "Update failed: ${state.message}"
+        is UpdateDownloadState.NeedsInstallPermission ->
+            "Downloaded. Android needs permission to install Musicor before the update can be applied."
+        is UpdateDownloadState.Installing ->
+            "Downloaded. Finish the installation, then reopen Musicor."
         is UpdateDownloadState.Downloading -> {
             val total = state.totalBytes
             val percent = if (total != null && total > 0) {
@@ -86,15 +104,26 @@ fun UpdateDialog(
         },
         confirmButton = {
             when {
-                busy || state is UpdateDownloadState.Opening -> {}
+                needsPermission -> Button(onClick = onAllowInstall) { Text("Open settings") }
+                busy -> {}
+                // The installer is a separate app the user can dismiss, so keep
+                // a way back into it instead of a dead dialog.
+                installing -> Button(onClick = onInstall) { Text("Install again") }
                 update.asset == null -> {}
                 else -> Button(onClick = onDownload) {
-                    Text(if (state is UpdateDownloadState.Failed) "Retry" else "Download")
+                    Text(
+                        when (state) {
+                            is UpdateDownloadState.Failed -> "Retry"
+                            else -> "Download"
+                        },
+                    )
                 }
             }
         },
         dismissButton = {
-            if (!busy) TextButton(onClick = onDismiss) { Text("Later") }
+            if (!busy) {
+                TextButton(onClick = onDismiss) { Text(if (installing) "Close" else "Later") }
+            }
         },
     )
 }

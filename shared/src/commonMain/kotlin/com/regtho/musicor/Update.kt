@@ -7,17 +7,61 @@ import kotlinx.serialization.json.Json
 /** Fetches a URL and returns the response body, or null on any failure. */
 expect suspend fun fetchText(url: String): String?
 
+/** Outcome of downloading an update package. */
+sealed interface UpdateDownloadResult {
+    /** The package is on disk at [filePath] and ready to be installed/opened. */
+    data class Ready(val filePath: String) : UpdateDownloadResult
+
+    /**
+     * The package is on disk, but the platform will not install it until the
+     * user grants this app permission to install packages. Sending the user to
+     * the system screen is [openInstallPermissionSettings]'s job; installing
+     * then succeeds without downloading anything again.
+     */
+    data class NeedsInstallPermission(val filePath: String) : UpdateDownloadResult
+
+    /** Download failed; [message] is user-facing and worth showing. */
+    data class Failed(val message: String) : UpdateDownloadResult
+}
+
 /**
- * Downloads [url] next to [fileName] into a platform-appropriate location
- * and returns the local path, or null on failure. [onProgress] is called
- * with (downloaded bytes, total bytes when known). Platforms that can open
- * or install the downloaded file do so before returning.
+ * Downloads [url] as [fileName] into a platform-appropriate location,
+ * reporting progress as (downloaded bytes, total bytes when known).
+ *
+ * Downloading is deliberately separate from installing: a download that
+ * succeeds must not be reported as a failure just because the install prompt
+ * could not be shown yet, and the installed file is what [installDownloadedUpdate]
+ * consumes.
  */
 expect suspend fun downloadToFile(
     url: String,
     fileName: String,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
-): String?
+): UpdateDownloadResult
+
+/** Outcome of handing a downloaded update to the platform installer. */
+enum class UpdateInstallResult {
+    /** The installer is on screen; it now owns the update. */
+    Launched,
+
+    /** Blocked until the user allows this app to install packages. */
+    NeedsInstallPermission,
+
+    /** The package could not be handed over (no installer, unreadable file). */
+    Failed,
+}
+
+/**
+ * Opens the installer (Android) or file manager (desktop) for a package
+ * produced by [downloadToFile].
+ */
+expect fun installDownloadedUpdate(filePath: String): UpdateInstallResult
+
+/**
+ * Opens the system screen where the user allows this app to install packages.
+ * Returns false on platforms that have no such concept.
+ */
+expect fun openInstallPermissionSettings(): Boolean
 
 /** The version of the running app, e.g. "1.0.0". Blank when unknown. */
 expect fun currentAppVersion(): String

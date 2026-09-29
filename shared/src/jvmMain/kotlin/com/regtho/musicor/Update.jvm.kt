@@ -31,8 +31,8 @@ actual suspend fun downloadToFile(
     url: String,
     fileName: String,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
-): String? = withContext(Dispatchers.IO) {
-    runCatching {
+): UpdateDownloadResult = withContext(Dispatchers.IO) {
+    try {
         val client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -41,7 +41,9 @@ actual suspend fun downloadToFile(
             HttpRequest.newBuilder(URI(url)).timeout(Duration.ofMinutes(30)).GET().build(),
             HttpResponse.BodyHandlers.ofInputStream(),
         )
-        check(response.statusCode() in 200..299) { "HTTP ${response.statusCode()}" }
+        if (response.statusCode() !in 200..299) {
+            return@withContext UpdateDownloadResult.Failed("the server answered HTTP ${response.statusCode()}")
+        }
 
         val downloads = File(System.getProperty("user.home"), "Downloads")
         val dir = if (downloads.isDirectory || downloads.mkdirs()) {
@@ -67,13 +69,34 @@ actual suspend fun downloadToFile(
                 }
             }
         }
-        openInFileManager(target)
-        target.absolutePath
-    }.getOrNull()
+        if (total != null && totalRead != total) {
+            target.delete()
+            return@withContext UpdateDownloadResult.Failed("the download stopped early ($totalRead of $total bytes)")
+        }
+        UpdateDownloadResult.Ready(target.absolutePath)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        UpdateDownloadResult.Failed(e.message ?: "unknown network error")
+    }
 }
 
+actual fun installDownloadedUpdate(filePath: String): UpdateInstallResult {
+    val file = File(filePath)
+    if (!file.isFile) return UpdateInstallResult.Failed
+    return try {
+        openInFileManager(file)
+        UpdateInstallResult.Launched
+    } catch (_: Exception) {
+        UpdateInstallResult.Failed
+    }
+}
+
+// Desktop builds are not sandboxed, so there is nothing to grant first.
+actual fun openInstallPermissionSettings(): Boolean = false
+
 // Keep in sync with packageVersion in desktopApp/build.gradle.kts.
-actual fun currentAppVersion(): String = "1.0.1"
+actual fun currentAppVersion(): String = "1.0.2"
 
 actual fun updateAssetExtensions(): List<String> {
     val os = System.getProperty("os.name").lowercase()
@@ -87,12 +110,10 @@ actual fun updateAssetExtensions(): List<String> {
 
 /** Reveals the download in the system file manager / default opener. */
 private fun openInFileManager(file: File) {
-    runCatching {
-        val desktop = Desktop.getDesktop()
-        if (Desktop.isDesktopSupported() && desktop.isSupported(Desktop.Action.OPEN)) {
-            desktop.open(file)
-        } else {
-            ProcessBuilder("xdg-open", file.absolutePath).start()
-        }
+    val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else null
+    if (desktop != null && desktop.isSupported(Desktop.Action.OPEN)) {
+        desktop.open(file)
+    } else {
+        ProcessBuilder("xdg-open", file.absolutePath).start()
     }
 }
