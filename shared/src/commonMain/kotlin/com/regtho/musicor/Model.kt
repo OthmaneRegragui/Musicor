@@ -1,20 +1,28 @@
 package com.regtho.musicor
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 data class Library(
     val categories: List<Category> = emptyList(),
 )
 
+@Immutable
 @Serializable
 data class Category(
     val id: String,
     val name: String,
     val folderUri: String,
     val songs: List<Song> = emptyList(),
+    /** Custom playlist cover. Falls back to the first track's art when unset. */
+    val imageRef: String? = null,
+    /** Optional wide header image for the playlist page. Falls back to [imageRef]. */
+    val bannerRef: String? = null,
 )
 
+@Immutable
 @Serializable
 data class Song(
     val path: String,
@@ -76,6 +84,7 @@ data class PickedImage(
 )
 
 /** One item handed to the platform player (queue entry + display info for the notification). */
+@Immutable
 data class PlayableItem(
     val path: String,
     val title: String = "",

@@ -2,31 +2,38 @@
 
 package com.regtho.musicor
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,9 +41,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -52,6 +63,12 @@ import kotlinx.coroutines.launch
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
+private enum class AppTab(val label: String, val icon: ImageVector) {
+    Home("Home", MusicorIcons.Home),
+    Search("Search", MusicorIcons.Search),
+    Library("Library", MusicorIcons.Library),
+}
+
 @Composable
 fun App(
     player: PlayerControllerHolder? = null,
@@ -61,10 +78,19 @@ fun App(
         val controller = remember { LibraryController() }
         val player = remember(player) { player ?: PlayerControllerHolder() }
         val scope = rememberCoroutineScope()
+        // Reading the library here keeps the whole navigation shell in sync
+        // when a playlist is renamed, rescanned, added, or deleted.
+        val library = controller.library
+        var selectedTab by remember { mutableStateOf(AppTab.Home) }
         var selectedCategoryId by remember { mutableStateOf<String?>(null) }
+        var nowPlayingOpen by remember { mutableStateOf(false) }
         // Deep-linked song to scroll to once its playlist is on screen:
         // (track path, nonce). The nonce makes repeat clicks re-scroll.
         var scrollToSong by remember { mutableStateOf<Pair<String, Long>?>(null) }
+        var pendingFolder by remember { mutableStateOf<PickedFolder?>(null) }
+        val pickFolder = rememberFolderPicker { picked ->
+            if (picked != null) pendingFolder = picked
+        }
 
         // Tap on the playback notification: open the playlist that contains
         // the current track and scroll to it.
@@ -72,15 +98,27 @@ fun App(
             val request = openTrackRequest ?: return@LaunchedEffect
             val category = controller.categoryForPath(request.first)
             if (category != null) {
+                selectedTab = AppTab.Library
                 selectedCategoryId = category.id
                 scrollToSong = request
+                nowPlayingOpen = false
             }
         }
 
-        // System back (Android gesture/hardware back, iOS back swipe) returns
-        // to the library list while a category/playlist page is open; when on
-        // the library itself it falls through to the platform default.
-        BackHandler(enabled = selectedCategoryId != null) {
+        // If the open playlist disappears (deleted from elsewhere), fall back
+        // to the tab instead of leaving the back handler armed.
+        LaunchedEffect(selectedCategoryId, library) {
+            val id = selectedCategoryId ?: return@LaunchedEffect
+            if (library.categories.none { it.id == id }) selectedCategoryId = null
+        }
+
+        // System back (Android gesture/hardware back, iOS back swipe) closes
+        // the now-playing sheet first, then returns from a playlist to the
+        // tab it was opened from; on a tab it falls through to the platform.
+        BackHandler(enabled = nowPlayingOpen) {
+            nowPlayingOpen = false
+        }
+        BackHandler(enabled = !nowPlayingOpen && selectedCategoryId != null) {
             selectedCategoryId = null
         }
 
@@ -115,74 +153,129 @@ fun App(
         }
 
         PlayerKeyboardShortcuts(player = player) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                contentWindowInsets = WindowInsets.safeDrawing,
-                topBar = {
-                    Surface(color = MaterialTheme.colorScheme.background) {
-                        Row(
-                            Modifier
+            // Provide the theme's content color to everything outside the
+            // Scaffold too (notably the full-screen Now Playing overlay), so
+            // icons and titles default to light text instead of black.
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+            ) {
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    bottomBar = {
+                        Column(
+                            modifier = Modifier
                                 .fillMaxWidth()
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .background(MaterialTheme.colorScheme.background)
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
+                                ),
                         ) {
-                            Icon(
-                                imageVector = MusicorIcons.Logo,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(26.dp),
+                            if (player.currentPath != null) {
+                                MiniPlayer(
+                                    player = player,
+                                    controller = controller,
+                                    onExpand = { nowPlayingOpen = true },
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                            MusicorBottomBar(
+                                selected = selectedTab,
+                                onSelect = { tab ->
+                                    selectedTab = tab
+                                    selectedCategoryId = null
+                                },
                             )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                "Musicor",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
+                        }
+                    },
+                ) { innerPadding ->
+                    val pageModifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+
+                    val openCategory = selectedCategoryId?.let { id ->
+                        library.categories.firstOrNull { it.id == id }
+                    }
+                    if (openCategory != null) {
+                        CategoryScreen(
+                            category = openCategory,
+                            controller = controller,
+                            player = player,
+                            scope = scope,
+                            onBack = { selectedCategoryId = null },
+                            scrollToSong = scrollToSong,
+                            modifier = pageModifier,
+                        )
+                    } else {
+                        val openPlaylist: (String) -> Unit = { id ->
+                            selectedCategoryId = id
+                        }
+                        when (selectedTab) {
+                            AppTab.Home -> HomeScreen(
+                                controller = controller,
+                                player = player,
+                                onOpenCategory = openPlaylist,
+                                onAddLibrary = pickFolder,
+                                modifier = pageModifier,
+                            )
+
+                            AppTab.Search -> SearchScreen(
+                                controller = controller,
+                                player = player,
+                                onOpenCategory = openPlaylist,
+                                modifier = pageModifier,
+                            )
+
+                            AppTab.Library -> LibraryScreen(
+                                controller = controller,
+                                player = player,
+                                onOpenCategory = openPlaylist,
+                                onAddLibrary = pickFolder,
+                                modifier = pageModifier,
                             )
                         }
                     }
-                },
-                bottomBar = {
-                    PlayerBar(
+                }
+
+                AnimatedVisibility(
+                    visible = nowPlayingOpen && player.currentPath != null,
+                    modifier = Modifier.fillMaxSize(),
+                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+                ) {
+                    NowPlayingScreen(
                         player = player,
                         controller = controller,
-                        onOpenSong = {
-                            val path = player.currentPath
-                            if (path != null) {
-                                val category = controller.categoryForPath(path)
-                                if (category != null) {
-                                    selectedCategoryId = category.id
-                                }
-                            }
+                        onClose = { nowPlayingOpen = false },
+                        onOpenPlaylist = { id ->
+                            nowPlayingOpen = false
+                            selectedTab = AppTab.Library
+                            selectedCategoryId = id
                         },
-                    )
-                },
-            ) { innerPadding ->
-                val category = selectedCategoryId?.let { id -> controller.categoryById(id) }
-                if (category != null) {
-                    CategoryScreen(
-                        category = category,
-                        controller = controller,
-                        player = player,
-                        scope = scope,
-                        onBack = { selectedCategoryId = null },
-                        scrollToSong = scrollToSong,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
-                    )
-                } else {
-                    LibraryScreen(
-                        controller = controller,
-                        player = player,
-                        scope = scope,
-                        onOpenCategory = { selectedCategoryId = it },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding),
                     )
                 }
             }
+        }
+
+        pendingFolder?.let { folder ->
+            CategoryNameDialog(
+                title = "New playlist",
+                confirmLabel = "Add playlist",
+                hint = "Folder selected. Pick a name for this playlist, or keep the suggested one.",
+                initialName = folder.displayName ?: "",
+                onConfirm = { name ->
+                    val id = controller.addCategory(folder, name)
+                    if (id != null) {
+                        selectedTab = AppTab.Library
+                        selectedCategoryId = id
+                        scope.launch { controller.scanCategory(id) }
+                    }
+                    pendingFolder = null
+                },
+                onDismiss = { pendingFolder = null },
+            )
         }
 
         val info = updateInfo
@@ -250,6 +343,40 @@ fun App(
                 if (pending != null) installUpdate(pending.filePath)
             }
             onPauseOrDispose { }
+        }
+    }
+}
+
+@Composable
+private fun MusicorBottomBar(
+    selected: AppTab,
+    onSelect: (AppTab) -> Unit,
+) {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 0.dp,
+        windowInsets = WindowInsets(0, 0, 0, 0),
+    ) {
+        AppTab.entries.forEach { tab ->
+            NavigationBarItem(
+                selected = selected == tab,
+                onClick = { onSelect(tab) },
+                icon = {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.label,
+                    )
+                },
+                label = { Text(tab.label) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
         }
     }
 }

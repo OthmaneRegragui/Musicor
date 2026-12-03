@@ -48,9 +48,10 @@ actual fun createAppStorage(): AppStorage = AndroidStorage()
 
 actual fun decodeImage(bytes: ByteArray): ImageBitmap? {
     if (bytes.isEmpty()) return null
-    // Art is only ever shown as a small thumbnail (<= 48dp), so cap the decode
-    // at 256px: crisp on 3x displays yet ~16x less RAM than a full-size cover.
-    val bitmap = decodeScaled(bytes, maxDimension = 256) ?: return null
+    // Covers appear everywhere from 42dp rows to the 380dp now-playing view,
+    // so cap the shared decode at 512px: still fast to decode off the main
+    // thread and bounded in RAM by ArtCache, without looking soft when large.
+    val bitmap = decodeScaled(bytes, maxDimension = 512) ?: return null
     return bitmap.asImageBitmap()
 }
 

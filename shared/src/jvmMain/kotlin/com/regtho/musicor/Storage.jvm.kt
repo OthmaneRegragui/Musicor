@@ -2,7 +2,11 @@ package com.regtho.musicor
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
 import java.io.File
 
 class JvmStorage(
@@ -46,5 +50,37 @@ class JvmStorage(
 
 actual fun createAppStorage(): AppStorage = JvmStorage()
 
-actual fun decodeImage(bytes: ByteArray): ImageBitmap? =
-    runCatching { Image.makeFromEncoded(bytes).toComposeImageBitmap() }.getOrNull()
+private const val MAX_ART_DIMENSION = 512
+
+actual fun decodeImage(bytes: ByteArray): ImageBitmap? = runCatching {
+    val source = Image.makeFromEncoded(bytes)
+    val longestSide = maxOf(source.width, source.height)
+    if (longestSide <= MAX_ART_DIMENSION) {
+        return@runCatching source.toComposeImageBitmap()
+    }
+
+    // Large embedded covers (often 1000-3000px) would otherwise sit in RAM at
+    // full size. Downscale once while decoding; every view reuses this bitmap.
+    val scale = MAX_ART_DIMENSION.toFloat() / longestSide
+    val width = (source.width * scale).toInt().coerceAtLeast(1)
+    val height = (source.height * scale).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap()
+    bitmap.allocN32Pixels(width, height)
+    val canvas = Canvas(bitmap)
+    val paint = Paint().apply { isAntiAlias = true }
+    try {
+        canvas.drawImageRect(
+            source,
+            Rect.makeWH(source.width.toFloat(), source.height.toFloat()),
+            Rect.makeWH(width.toFloat(), height.toFloat()),
+            paint,
+        )
+    } finally {
+        paint.close()
+        canvas.close()
+        source.close()
+    }
+    val resized = Image.makeFromBitmap(bitmap)
+    bitmap.close()
+    resized.toComposeImageBitmap()
+}.getOrNull()

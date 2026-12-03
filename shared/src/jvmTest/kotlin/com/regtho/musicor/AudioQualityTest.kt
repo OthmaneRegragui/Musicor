@@ -103,6 +103,8 @@ class AudioQualityTest {
     private fun readInt16LE(buf: ByteArray, at: Int): Int {
         val lo = buf[at].toInt() and 0xFF
         val hi = buf[at + 1].toInt() and 0xFF
-        return (hi shl 8) or lo
+        // Sign-extend: PCM_SIGNED samples below zero must read as negative,
+        // otherwise -1 looks like 65535 and the silence check fails.
+        return ((hi shl 8) or lo).toShort().toInt()
     }
 }

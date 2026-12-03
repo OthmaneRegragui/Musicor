@@ -47,18 +47,18 @@ Point it at a folder of MP3s or WAVs and it builds a searchable, playable librar
 ## Downloads
 
 Releases are built automatically by GitHub Actions: every push to `main` produces CI artifacts, and pushing a tag like
-`v1.0.2` publishes a [GitHub Release](https://github.com/OthmaneRegragui/Musicor/releases) with all platform packages
+`v1.1.0` publishes a [GitHub Release](https://github.com/OthmaneRegragui/Musicor/releases) with all platform packages
 attached. To build everything on your own machine, run `./build-all.sh` (only artifacts the host OS supports are
 produced; version comes from `packageVersion` in `desktopApp/build.gradle.kts`).
 
-| Version | Android APK | Linux AppImage | Linux tar.gz |
+| Version | Android APK | Linux AppImage | Windows EXE |
 |---|---|---|---|
-| **v1.0.1** | [musicor-android.apk](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.0.1/musicor-android.apk) | [musicor-linux-amd64.AppImage](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.0.1/musicor-linux-amd64.AppImage) | [musicor-linux-amd64.tar.gz](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.0.1/musicor-linux-amd64.tar.gz) |
+| **v1.1.0** | [musicor-1.1.0-android.apk](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.0/musicor-1.1.0-android.apk) | [musicor-1.1.0-linux-x86_64.AppImage](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.0/musicor-1.1.0-linux-x86_64.AppImage) | [musicor-1.1.0-windows-x64.exe](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.0/musicor-1.1.0-windows-x64.exe) |
 
-deb, Windows EXE and macOS dmg are attached to the same release.
+deb and macOS dmg are attached to the same release.
 
 > **Cutting a release:** bump the version in `androidApp`/`desktopApp` build scripts, then push a tag
-> (`git tag v1.0.2 && git push origin v1.0.2`). GitHub Actions builds every platform and attaches the artifacts to a new
+> (`git tag v1.1.0 && git push origin v1.1.0`). GitHub Actions builds every platform and attaches the artifacts to a new
 > Release automatically - no manual uploads needed.
 
 ## Installation

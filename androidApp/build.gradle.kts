@@ -32,8 +32,8 @@ android {
         // matches its tag: the in-app updater compares the installed version
         // against the release tag, and Android refuses to install a package
         // with a lower versionCode than the one it replaces.
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 2
-        versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.1"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 10100
+        versionName = (project.findProperty("appVersionName") as String?) ?: "1.1.0"
     }
     packaging {
         resources {

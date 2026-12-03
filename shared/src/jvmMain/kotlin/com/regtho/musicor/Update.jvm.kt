@@ -96,7 +96,7 @@ actual fun installDownloadedUpdate(filePath: String): UpdateInstallResult {
 actual fun openInstallPermissionSettings(): Boolean = false
 
 // Keep in sync with packageVersion in desktopApp/build.gradle.kts.
-actual fun currentAppVersion(): String = "1.0.2"
+actual fun currentAppVersion(): String = "1.1.0"
 
 actual fun updateAssetExtensions(): List<String> {
     val os = System.getProperty("os.name").lowercase()

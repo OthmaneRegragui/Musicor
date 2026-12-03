@@ -17,7 +17,13 @@ fun main() = application {
     )
     val player = remember { PlayerControllerHolder() }
     Window(
-        onCloseRequest = ::exitApplication,
+        onCloseRequest = {
+            // Save the session, then tear playback down so its non-daemon
+            // audio thread cannot keep the JVM alive after the window closes.
+            player.savePlaybackState()
+            player.stop()
+            exitApplication()
+        },
         title = "Musicor",
         state = windowState,
     ) {

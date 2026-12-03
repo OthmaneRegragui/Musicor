@@ -90,6 +90,115 @@ object MusicorIcons {
         }
     }
 
+    val Home: ImageVector by lazy {
+        vector("home") {
+            moveTo(10f, 20f)
+            lineTo(10f, 14f)
+            lineTo(14f, 14f)
+            lineTo(14f, 20f)
+            lineTo(19f, 20f)
+            lineTo(19f, 12f)
+            lineTo(22f, 12f)
+            lineTo(12f, 3f)
+            lineTo(2f, 12f)
+            lineTo(5f, 12f)
+            lineTo(5f, 20f)
+            close()
+        }
+    }
+
+    val Search: ImageVector by lazy {
+        vector("search") {
+            moveTo(15.5f, 14f)
+            lineTo(14.71f, 14f)
+            lineTo(14.43f, 13.73f)
+            curveTo(15.41f, 12.59f, 16f, 11.11f, 16f, 9.5f)
+            curveTo(16f, 5.91f, 13.09f, 3f, 9.5f, 3f)
+            curveTo(5.91f, 3f, 3f, 5.91f, 3f, 9.5f)
+            curveTo(3f, 13.09f, 5.91f, 16f, 9.5f, 16f)
+            curveTo(11.11f, 16f, 12.59f, 15.41f, 13.73f, 14.43f)
+            lineTo(14f, 14.71f)
+            lineTo(14f, 15.5f)
+            lineTo(19f, 20.49f)
+            lineTo(20.49f, 19f)
+            close()
+            moveTo(9.5f, 14f)
+            curveTo(7.01f, 14f, 5f, 11.99f, 5f, 9.5f)
+            curveTo(5f, 7.01f, 7.01f, 5f, 9.5f, 5f)
+            curveTo(11.99f, 5f, 14f, 7.01f, 14f, 9.5f)
+            curveTo(14f, 11.99f, 11.99f, 14f, 9.5f, 14f)
+            close()
+        }
+    }
+
+    val Library: ImageVector by lazy {
+        vector("library") {
+            moveTo(20f, 2f)
+            lineTo(8f, 2f)
+            curveTo(6.9f, 2f, 6f, 2.9f, 6f, 4f)
+            lineTo(6f, 16f)
+            curveTo(6f, 17.1f, 6.9f, 18f, 8f, 18f)
+            lineTo(20f, 18f)
+            curveTo(21.1f, 18f, 22f, 17.1f, 22f, 16f)
+            lineTo(22f, 4f)
+            curveTo(22f, 2.9f, 21.1f, 2f, 20f, 2f)
+            close()
+            moveTo(18f, 7f)
+            lineTo(15f, 7f)
+            lineTo(15f, 12.5f)
+            curveTo(15f, 13.88f, 13.88f, 15f, 12.5f, 15f)
+            curveTo(11.12f, 15f, 10f, 13.88f, 10f, 12.5f)
+            curveTo(10f, 11.12f, 11.12f, 10f, 12.5f, 10f)
+            curveTo(13.07f, 10f, 13.58f, 10.19f, 14f, 10.51f)
+            lineTo(14f, 5f)
+            lineTo(18f, 5f)
+            close()
+            moveTo(4f, 6f)
+            lineTo(2f, 6f)
+            lineTo(2f, 20f)
+            curveTo(2f, 21.1f, 2.9f, 22f, 4f, 22f)
+            lineTo(18f, 22f)
+            lineTo(18f, 20f)
+            lineTo(4f, 20f)
+            close()
+        }
+    }
+
+    val More: ImageVector by lazy {
+        vector("more") {
+            moveTo(12f, 8f)
+            curveTo(13.1f, 8f, 14f, 7.1f, 14f, 6f)
+            curveTo(14f, 4.9f, 13.1f, 4f, 12f, 4f)
+            curveTo(10.9f, 4f, 10f, 4.9f, 10f, 6f)
+            curveTo(10f, 7.1f, 10.9f, 8f, 12f, 8f)
+            close()
+            moveTo(12f, 10f)
+            curveTo(10.9f, 10f, 10f, 10.9f, 10f, 12f)
+            curveTo(10f, 13.1f, 10.9f, 14f, 12f, 14f)
+            curveTo(13.1f, 14f, 14f, 13.1f, 14f, 12f)
+            curveTo(14f, 10.9f, 13.1f, 10f, 12f, 10f)
+            close()
+            moveTo(12f, 16f)
+            curveTo(10.9f, 16f, 10f, 16.9f, 10f, 18f)
+            curveTo(10f, 19.1f, 10.9f, 20f, 12f, 20f)
+            curveTo(13.1f, 20f, 14f, 19.1f, 14f, 18f)
+            curveTo(14f, 16.9f, 13.1f, 16f, 12f, 16f)
+            close()
+        }
+    }
+
+    val ChevronDown: ImageVector by lazy {
+        vector("chevron_down") {
+            moveTo(16.59f, 8.59f)
+            lineTo(12f, 13.17f)
+            lineTo(7.41f, 8.59f)
+            lineTo(6f, 10f)
+            lineTo(12f, 16f)
+            lineTo(18f, 10f)
+            close()
+        }
+    }
+
     val Add: ImageVector by lazy {
         vector("add") {
             moveTo(11f, 5f)

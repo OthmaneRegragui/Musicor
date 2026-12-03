@@ -3,6 +3,7 @@ package com.regtho.musicor
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -50,17 +51,27 @@ class MusicorLogicTest {
             assertEquals("Some Artist", updated.artist)
             assertEquals("2020", updated.releaseDate)
 
-            // Custom art can be applied, then removed.
+            // Custom art can be applied, replaced, then removed. Each save
+            // gets a fresh ref so cached bitmaps cannot mask the new image.
+            controller.setSongArt(id, plain.path, COVER_BYTES)
+            val firstArt = controller.categoryById(id)!!.songs.first { it.path == plain.path }.imageRef
+            assertNotNull(firstArt)
+            assertNotNull(controller.readArt(firstArt))
+
             controller.setSongArt(id, plain.path, COVER_BYTES)
             var withArt = controller.categoryById(id)!!.songs.first { it.path == plain.path }
             assertEquals(ArtSource.CUSTOM, withArt.artSource)
-            assertNotNull(withArt.imageRef)
-            assertNotNull(controller.readArt(withArt.imageRef))
+            val secondArt = withArt.imageRef
+            assertNotNull(secondArt)
+            assertNotEquals(firstArt, secondArt, "replacing song art must use a new ref")
+            assertNull(controller.readArt(firstArt), "old song art should be removed")
+            assertNotNull(controller.readArt(secondArt))
 
             controller.removeSongArt(id, plain.path)
             withArt = controller.categoryById(id)!!.songs.first { it.path == plain.path }
             assertEquals(ArtSource.NONE, withArt.artSource)
             assertNull(withArt.imageRef)
+            assertNull(controller.readArt(secondArt), "removed song art should be deleted")
 
             // Rename + persistence round trip.
             controller.updateCategoryName(id, "Renamed")
@@ -78,12 +89,40 @@ class MusicorLogicTest {
                 "manually filled info should survive a reload",
             )
 
+            // Playlist cover and banner are independent and persist. Every
+            // replacement gets a fresh art ref so stale cached bitmaps are
+            // never shown, and the previous file is cleaned up.
+            controller.setCategoryImage(id, COVER_BYTES)
+            val firstCover = controller.categoryById(id)!!.imageRef
+            assertNotNull(firstCover)
+            assertNotNull(controller.readArt(firstCover))
+
+            controller.setCategoryImage(id, COVER_BYTES)
+            val secondCover = controller.categoryById(id)!!.imageRef
+            assertNotNull(secondCover)
+            assertNotEquals(firstCover, secondCover, "replacing art must use a new ref")
+            assertNull(storage.readArt(firstCover), "old art file should be removed")
+
+            controller.setCategoryBanner(id, COVER_BYTES)
+            val bannerRef = controller.categoryById(id)!!.bannerRef
+            assertNotNull(bannerRef)
+            assertNotEquals(secondCover, bannerRef, "banner and cover are stored separately")
+            assertNotNull(controller.readArt(bannerRef))
+
+            val afterImages = LibraryController(storage)
+            val reloadedWithImages = afterImages.categoryById(id)
+            assertNotNull(reloadedWithImages)
+            assertEquals(secondCover, reloadedWithImages.imageRef)
+            assertEquals(bannerRef, reloadedWithImages.bannerRef)
+
             // Deleting a category clears its art files.
             val refToCheck = reloadedCategory.songs.firstOrNull { it.title == "Hello World" }?.imageRef
             assertNotNull(refToCheck)
-            reloaded.deleteCategory(id)
-            assertTrue(reloaded.categories.isEmpty())
+            afterImages.deleteCategory(id)
+            assertTrue(afterImages.categories.isEmpty())
             assertNull(storage.readArt(refToCheck), "art file should be deleted with the category")
+            assertNull(storage.readArt(secondCover), "playlist cover should be deleted with the category")
+            assertNull(storage.readArt(bannerRef), "playlist banner should be deleted with the category")
         } finally {
             root.deleteRecursively()
         }

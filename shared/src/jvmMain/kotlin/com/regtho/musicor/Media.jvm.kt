@@ -682,7 +682,7 @@ actual class PlayerController actual constructor() {
         paused = false
         val gen = generation + 1
         generation = gen
-        thread(name = "musicor-playback") {
+        thread(isDaemon = true, name = "musicor-playback") {
             playLoop(gen)
         }
     }

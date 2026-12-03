@@ -1,7 +1,7 @@
 package com.regtho.musicor
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,11 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,96 +34,75 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 
+/** Spotify-style "Your Library" tab: a create row followed by playlist rows. */
 @Composable
 fun LibraryScreen(
     controller: LibraryController,
     player: PlayerControllerHolder,
-    scope: CoroutineScope,
     onOpenCategory: (String) -> Unit,
+    onAddLibrary: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var pendingFolder by remember { mutableStateOf<PickedFolder?>(null) }
     var renameTarget by remember { mutableStateOf<Category?>(null) }
     var deleteTarget by remember { mutableStateOf<Category?>(null) }
-    val pickFolder = rememberFolderPicker { picked ->
-        if (picked != null) pendingFolder = picked
-    }
-
+    var coverTargetId by remember { mutableStateOf<String?>(null) }
     val categories = controller.categories
+
+    val pickCover = rememberImagePicker { picked ->
+        val id = coverTargetId
+        if (picked != null && id != null) controller.setCategoryImage(id, picked.bytes)
+        coverTargetId = null
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         ScreenHeader(
-            title = "Library",
+            title = "Your Library",
             subtitle = if (categories.isEmpty()) {
-                "Select music folders to get started"
+                "Add a music folder to get started"
             } else {
-                "${categories.size} categor${if (categories.size == 1) "y" else "ies"}"
+                "${categories.size} playlist${if (categories.size == 1) "" else "s"} · " +
+                    songCountLabel(categories.sumOf { it.songs.size })
             },
             showProgress = controller.isScanning,
             trailing = {
-                FilledTonalIconButton(onClick = pickFolder) {
-                    Icon(
-                        imageVector = MusicorIcons.Add,
-                        contentDescription = "Add library",
-                    )
-                }
+                AddActionButton(onClick = onAddLibrary, contentDescription = "Add music folder")
             },
         )
 
         if (categories.isEmpty()) {
-            EmptyLibrary(onAddLibrary = pickFolder)
+            EmptyLibrary(onAddLibrary = onAddLibrary, modifier = Modifier.weight(1f))
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 24.dp),
             ) {
-                items(categories, key = { it.id }) { category ->
-                    CategoryCard(
+                item(key = "create") {
+                    CreateLibraryRow(onClick = onAddLibrary)
+                }
+                items(categories, key = { it.id }, contentType = { "playlist" }) { category ->
+                    LibraryRow(
                         category = category,
                         controller = controller,
                         player = player,
                         onOpen = { onOpenCategory(category.id) },
+                        onChangeCover = {
+                            coverTargetId = category.id
+                            pickCover()
+                        },
                         onRename = { renameTarget = category },
                         onDelete = { deleteTarget = category },
                     )
                 }
             }
         }
-
-        AddCategoryButton(
-            onClick = pickFolder,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-        )
-    }
-
-    pendingFolder?.let { folder ->
-        CategoryNameDialog(
-            title = "New category",
-            confirmLabel = "Add category",
-            hint = "Folder selected. Pick a name for this category, or keep the suggested one.",
-            initialName = folder.displayName ?: "",
-            onConfirm = { name ->
-                val id = controller.addCategory(folder, name)
-                if (id != null) {
-                    scope.launch { controller.scanCategory(id) }
-                }
-                pendingFolder = null
-            },
-            onDismiss = { pendingFolder = null },
-        )
     }
 
     renameTarget?.let { category ->
         CategoryNameDialog(
-            title = "Rename category",
+            title = "Rename playlist",
             confirmLabel = "Rename",
-            hint = "Give this category a new name.",
+            hint = "Give this playlist a new name.",
             initialName = category.name,
             onConfirm = { name ->
                 controller.updateCategoryName(category.id, name)
@@ -136,7 +115,7 @@ fun LibraryScreen(
     deleteTarget?.let { category ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete category?") },
+            title = { Text("Delete playlist?") },
             text = {
                 Text(
                     "This removes \"${category.name}\" and its ${category.songs.size} " +
@@ -164,81 +143,134 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun CategoryCard(
+private fun CreateLibraryRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = MusicorIcons.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Add music folder", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Scan MP3s or WAVs into a new playlist",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryRow(
     category: Category,
     controller: LibraryController,
     player: PlayerControllerHolder,
     onOpen: () -> Unit,
+    onChangeCover: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(),
+    var menuOpen by remember(category.id) { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        CategoryArt(
+            category = category,
+            controller = controller,
+            modifier = Modifier.size(52.dp),
+            corner = 6.dp,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = category.name,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "Playlist · ${songCountLabel(category.songs.size)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(4.dp))
+        IconButton(
+            onClick = {
+                category.songs.firstOrNull()?.let { first ->
+                    player.play(first, category.songs)
+                }
+            },
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
+            Icon(
+                imageVector = MusicorIcons.Play,
+                contentDescription = "Play ${category.name}",
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
                 Icon(
-                    imageVector = MusicorIcons.Folder,
-                    contentDescription = null,
+                    imageVector = MusicorIcons.More,
+                    contentDescription = "More options for ${category.name}",
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    category.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Change playlist image") },
+                    onClick = {
+                        menuOpen = false
+                        onChangeCover()
+                    },
                 )
-                Text(
-                    "${category.songs.size} track${if (category.songs.size == 1) "" else "s"}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (category.imageRef != null) {
+                    DropdownMenuItem(
+                        text = { Text("Reset playlist image") },
+                        onClick = {
+                            menuOpen = false
+                            controller.removeCategoryImage(category.id)
+                        },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text("Rename playlist") },
+                    onClick = {
+                        menuOpen = false
+                        onRename()
+                    },
                 )
-            }
-            Spacer(Modifier.width(12.dp))
-            category.songs.firstOrNull { it.imageRef != null }?.let { artSong ->
-                SongArt(song = artSong, controller = controller, size = 40.dp)
-                Spacer(Modifier.width(8.dp))
-            }
-            IconButton(
-                onClick = {
-                    category.songs.firstOrNull()?.let { first ->
-                        player.play(first, category.songs)
-                    }
-                },
-            ) {
-                Icon(
-                    imageVector = MusicorIcons.Play,
-                    contentDescription = "Play ${category.name}",
-                )
-            }
-            IconButton(onClick = onRename) {
-                Icon(
-                    imageVector = MusicorIcons.Edit,
-                    contentDescription = "Rename ${category.name}",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = MusicorIcons.Trash,
-                    contentDescription = "Delete ${category.name}",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                DropdownMenuItem(
+                    text = { Text("Delete playlist", color = MaterialTheme.colorScheme.error) },
+                    onClick = {
+                        menuOpen = false
+                        onDelete()
+                    },
                 )
             }
         }
@@ -246,14 +278,14 @@ private fun CategoryCard(
 }
 
 @Composable
-private fun EmptyLibrary(onAddLibrary: () -> Unit) {
+private fun EmptyLibrary(onAddLibrary: () -> Unit, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
+            .fillMaxWidth()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
     ) {
+        Spacer(Modifier.weight(1f))
         Icon(
             imageVector = MusicorIcons.Folder,
             contentDescription = null,
@@ -264,8 +296,8 @@ private fun EmptyLibrary(onAddLibrary: () -> Unit) {
         Text("Your library is empty", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.size(8.dp))
         Text(
-            "Select one or more music folders. Each folder becomes a category " +
-                "that you can name, rename, scan and play.",
+            "Add a music folder. Each folder becomes a playlist that you can " +
+                "name, rename, scan and play.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -277,23 +309,8 @@ private fun EmptyLibrary(onAddLibrary: () -> Unit) {
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(8.dp))
-            Text("Add library")
+            Text("Add music folder")
         }
-    }
-}
-
-@Composable
-private fun AddCategoryButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-    ) {
-        Icon(
-            imageVector = MusicorIcons.Add,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text("Add music folder")
+        Spacer(Modifier.weight(1f))
     }
 }
