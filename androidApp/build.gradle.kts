@@ -32,8 +32,8 @@ android {
         // matches its tag: the in-app updater compares the installed version
         // against the release tag, and Android refuses to install a package
         // with a lower versionCode than the one it replaces.
-        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 10100
-        versionName = (project.findProperty("appVersionName") as String?) ?: "1.1.0"
+        versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 10101
+        versionName = (project.findProperty("appVersionName") as String?) ?: "1.1.1"
     }
     packaging {
         resources {
@@ -47,9 +47,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Sign the release APK so it is installable. Use a real keystore
-            // when keystore.properties is present, otherwise fall back to the
-            // debug key (fine for personal builds; do not ship to stores).
+            // Sign the release APK so it is installable and updates can
+            // replace previous releases. Prefer a private keystore from
+            // keystore.properties (or CI secrets); otherwise use the bundled
+            // release key so builds stay updatable out of the box. The bundled
+            // key is public in this repository - use your own for stores.
             val props = Properties()
             val propsFile = rootProject.file("keystore.properties")
             if (propsFile.exists()) {
@@ -58,12 +60,13 @@ android {
             val store = props.getProperty("storeFile")
                 ?.let { rootProject.file(it) }
                 ?.takeIf { it.exists() }
+                ?: rootProject.file("androidApp/musicor-release.jks").takeIf { it.exists() }
             if (store != null) {
                 signingConfig = signingConfigs.create("release") {
                     storeFile = store
-                    storePassword = props.getProperty("storePassword")
-                    keyAlias = props.getProperty("keyAlias")
-                    keyPassword = props.getProperty("keyPassword")
+                    storePassword = props.getProperty("storePassword") ?: "musicor-release"
+                    keyAlias = props.getProperty("keyAlias") ?: "musicor"
+                    keyPassword = props.getProperty("keyPassword") ?: "musicor-release"
                 }
             } else {
                 signingConfig = signingConfigs.getByName("debug")

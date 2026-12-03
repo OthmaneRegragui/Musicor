@@ -47,18 +47,18 @@ Point it at a folder of MP3s or WAVs and it builds a searchable, playable librar
 ## Downloads
 
 Releases are built automatically by GitHub Actions: every push to `main` produces CI artifacts, and pushing a tag like
-`v1.1.0` publishes a [GitHub Release](https://github.com/OthmaneRegragui/Musicor/releases) with all platform packages
+`v1.1.1` publishes a [GitHub Release](https://github.com/OthmaneRegragui/Musicor/releases) with all platform packages
 attached. To build everything on your own machine, run `./build-all.sh` (only artifacts the host OS supports are
 produced; version comes from `packageVersion` in `desktopApp/build.gradle.kts`).
 
 | Version | Android APK | Linux AppImage | Windows EXE |
 |---|---|---|---|
-| **v1.1.0** | [musicor-1.1.0-android.apk](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.0/musicor-1.1.0-android.apk) | [musicor-1.1.0-linux-x86_64.AppImage](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.0/musicor-1.1.0-linux-x86_64.AppImage) | [musicor-1.1.0-windows-x64.exe](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.0/musicor-1.1.0-windows-x64.exe) |
+| **v1.1.1** | [musicor-1.1.1-android.apk](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.1/musicor-1.1.1-android.apk) | [musicor-1.1.1-linux-x86_64.AppImage](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.1/musicor-1.1.1-linux-x86_64.AppImage) | [musicor-1.1.1-windows-x64.exe](https://github.com/OthmaneRegragui/Musicor/releases/download/v1.1.1/musicor-1.1.1-windows-x64.exe) |
 
 deb and macOS dmg are attached to the same release.
 
 > **Cutting a release:** bump the version in `androidApp`/`desktopApp` build scripts, then push a tag
-> (`git tag v1.1.0 && git push origin v1.1.0`). GitHub Actions builds every platform and attaches the artifacts to a new
+> (`git tag v1.1.1 && git push origin v1.1.1`). GitHub Actions builds every platform and attaches the artifacts to a new
 > Release automatically - no manual uploads needed.
 
 ## Installation
@@ -68,7 +68,7 @@ Ready-to-use packages are listed in [Downloads](#downloads) above. Install comma
 
 | Package | Platform | Install |
 |---|---|---|
-| **APK** | Android | `musicor-android.apk` - enable "Install unknown apps", then open the APK file. The release APK is signed (debug key by default); set up `keystore.properties` for store distribution, see `androidApp/build.gradle.kts`. |
+| **APK** | Android | `musicor-android.apk` - enable "Install unknown apps", then open the APK file. The release APK is signed with the bundled release key so in-app updates install over older versions. Set up `keystore.properties` (or CI secrets) to use your own key, see `androidApp/build.gradle.kts`. |
 | **AppImage** | Linux | `musicor-linux-amd64.AppImage` - `chmod +x musicor-linux-amd64.AppImage && ./musicor-linux-amd64.AppImage`; single file, no installation (needs FUSE; without it run `./musicor-linux-amd64.AppImage --appimage-extract-and-run`). |
 | **tar.gz** | Linux | `musicor-linux-amd64.tar.gz` - portable app image (no FUSE needed): `tar -xzf musicor-linux-amd64.tar.gz && ./com.regtho.musicor/bin/com.regtho.musicor`. |
 | **deb** | Linux (Debian/Ubuntu) | `com.regtho.musicor_1.0.0_amd64.deb` - `sudo apt install ./com.regtho.musicor_1.0.0_amd64.deb`; installs a launcher in the app menu. |

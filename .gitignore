@@ -19,6 +19,7 @@ captures
 node_modules/
 keystore.properties
 *.jks
+!androidApp/musicor-release.jks
 *.keystore
 
 # Local build output; releases are built by GitHub Actions and published
